@@ -1,0 +1,12 @@
+{
+  "name": "claude-harness",
+  "owner": { "name": "mza8202" },
+  "metadata": { "description": "A transferable Claude Code harness: agents, workflows, guard hooks and a repo scaffold." },
+  "plugins": [
+    {
+      "name": "harness",
+      "source": "./plugin",
+      "description": "Five role agents, the /feature pipeline, grilling, memory conventions, guard hooks (worktree, release, grill, format) and /harness:init to scaffold a repo."
+    }
+  ]
+}

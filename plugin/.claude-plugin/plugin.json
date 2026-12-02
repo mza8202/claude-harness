@@ -1,0 +1,7 @@
+{
+  "name": "harness",
+  "version": "0.1.0",
+  "description": "Agents, workflows, guard hooks and a repo scaffold for running Claude Code on a project with plans, gates and progressive discovery.",
+  "author": { "name": "mza8202" },
+  "license": "MIT"
+}

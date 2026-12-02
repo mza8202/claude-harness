@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+#
+# The commit gate: the stdlib-only checkers, then ruff (formatter and linter)
+# over the Python files staged for this commit. Blocks the commit if anything
+# is left unresolved.
+#
+# Installed by scaffold.py, which points core.hooksPath at this directory
+# (git config core.hooksPath .githooks). Never bypass it with --no-verify:
+# `python3 scripts/ci_local.py` runs the same checks over the whole tree, so a
+# bypassed commit only moves the failure there.
+#
+# Order matters. The ruff block exits 0 early (no ruff installed, nothing
+# staged, the partially-staged branch), so every other check goes before it.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+PY=python3
+
+# Documentation conventions: NNNN-slug.md naming and link integrity.
+if ! "$PY" scripts/check_docs.py; then
+  echo >&2
+  echo "pre-commit: documentation check failed. Fix the above, then commit again." >&2
+  echo "  python3 scripts/new_doc.py <folder> <slug>   # creates a correctly named document" >&2
+  echo "  Never commit with --no-verify." >&2
+  exit 1
+fi
+
+# Every debt marker names an issue in docs/issues/. The whole tree, in
+# milliseconds, so a deleted issue doc fails the next commit, not a later one.
+if ! "$PY" scripts/check_todos.py; then
+  echo >&2
+  echo "pre-commit: a debt marker names no issue. Fix the above, then commit again." >&2
+  echo "  python3 scripts/new_doc.py issues <slug>   # files the issue to point at" >&2
+  echo "  Never commit with --no-verify." >&2
+  exit 1
+fi
+
+# Files over the size limit. Reads the staged blobs, so what is checked is
+# exactly what would be committed.
+if ! "$PY" scripts/check_large_files.py --staged; then
+  echo >&2
+  echo "pre-commit: a staged file is over the size limit. Unstage it: git rm --cached <file>" >&2
+  echo "  Never commit with --no-verify." >&2
+  exit 1
+fi
+
+# Dependency versions younger than [supply_chain] min_age_days, or new
+# sdist-only versions. With no uv.lock staged it returns at once; with one it
+# asks PyPI, and fails closed without the network.
+if [ -f scripts/check_release_age.py ]; then
+  if ! "$PY" scripts/check_release_age.py; then
+    echo >&2
+    echo "pre-commit: the staged uv.lock brings in a version that is too new, or a new sdist-only version." >&2
+    echo "  Agents: report the versions above and stop. HARNESS_RELEASE_AGE_ALLOW is the user's to set." >&2
+    echo "  Never commit with --no-verify." >&2
+    exit 1
+  fi
+fi
+
+# Secrets in the staged changes. Without gitleaks the hook warns and goes on
+# rather than block every fresh machine.
+GITLEAKS=$(command -v gitleaks || true)
+if [ -z "$GITLEAKS" ] && [ -x "$HOME/.local/bin/gitleaks" ]; then
+  GITLEAKS="$HOME/.local/bin/gitleaks"
+fi
+if [ -n "$GITLEAKS" ]; then
+  # gitleaks 8.19+ has `git --pre-commit --staged`; older releases only `protect --staged`.
+  if "$GITLEAKS" git --help >/dev/null 2>&1; then
+    leaks_cmd=("$GITLEAKS" git --pre-commit --staged --redact --no-banner --verbose)
+  else
+    leaks_cmd=("$GITLEAKS" protect --staged --redact --no-banner --verbose)
+  fi
+  if ! "${leaks_cmd[@]}"; then
+    echo >&2
+    echo "pre-commit: gitleaks found a secret in the staged changes (redacted above)." >&2
+    echo "  A real secret: unstage it and rotate it. A false positive: mark the line" >&2
+    echo "  with a 'gitleaks:allow' comment giving the reason." >&2
+    echo "  Never commit with --no-verify." >&2
+    exit 1
+  fi
+else
+  echo "pre-commit: WARNING — gitleaks is not installed, so the staged changes were NOT" >&2
+  echo "  scanned for secrets. Install it: https://github.com/gitleaks/gitleaks/releases" >&2
+fi
+
+# ── ruff over the staged Python files ────────────────────────────────────────
+RUFF=$(command -v ruff || true)
+if [ -z "$RUFF" ] && [ -x .venv/bin/ruff ]; then
+  RUFF=.venv/bin/ruff
+fi
+if [ -z "$RUFF" ]; then
+  echo "pre-commit: WARNING — ruff not found (uv sync, or uv tool install ruff). Skipping ruff checks." >&2
+  exit 0
+fi
+
+# Deletions can't be checked, so ACMR only.
+staged_py=$(git diff --cached --name-only --diff-filter=ACMR -- '*.py' '*.pyi' | sort -u)
+if [ -z "$staged_py" ]; then
+  exit 0
+fi
+
+# Files that are staged AND have further unstaged edits. Auto-fixing writes to
+# the working tree, so re-staging one of these would sweep unrelated changes
+# into the commit. We never write to them: we check the staged blob through
+# stdin, report, and stop instead.
+partial=$(comm -12 \
+  <(echo "$staged_py") \
+  <(git diff --name-only --diff-filter=ACMR -- '*.py' '*.pyi' | sort -u))
+
+if [ -n "$partial" ]; then
+  failed=0
+  while IFS= read -r f; do
+    git show ":$f" | "$RUFF" format --check --quiet --stdin-filename "$f" - >/dev/null 2>&1 || {
+      echo "  $f: not formatted (staged version)" >&2
+      failed=1
+    }
+    git show ":$f" | "$RUFF" check --quiet --stdin-filename "$f" - >&2 || failed=1
+  done <<<"$staged_py"
+  if [ "$failed" -ne 0 ]; then
+    echo >&2
+    echo "pre-commit: ruff found issues, and these files are only partially staged:" >&2
+    echo "$partial" | sed 's/^/  - /' >&2
+    echo "Auto-fixing them would stage your unstaged edits too, so nothing was written." >&2
+    echo "Fix by hand (ruff format <file>; ruff check --fix <file>), or stage the rest" >&2
+    echo "of the file, then commit again. Never commit with --no-verify." >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+# Everything staged is fully staged: safe to rewrite in place and re-stage.
+mapfile -t files <<<"$staged_py"
+"$RUFF" format --quiet -- "${files[@]}" >/dev/null 2>&1 || true
+"$RUFF" check --fix --quiet -- "${files[@]}" >/dev/null 2>&1 || true
+git add -- "${files[@]}"
+
+# Final gate. Anything surviving needs a human (or the agent) to fix it:
+# unsafe fixes are deliberately not applied automatically.
+if ! "$RUFF" check --quiet -- "${files[@]}"; then
+  echo >&2
+  echo "pre-commit: ruff errors remain after auto-fixing. Fix them, then commit again." >&2
+  echo "  ruff check .                       # see everything" >&2
+  echo "  ruff check --fix --unsafe-fixes <file>   # review each change before keeping it" >&2
+  echo "  Never commit with --no-verify." >&2
+  exit 1
+fi

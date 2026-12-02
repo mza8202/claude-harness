@@ -1,0 +1,76 @@
+# harness.toml — per-repo configuration for the `harness` Claude Code plugin and
+# the scripts under scripts/. Its presence at the repository root is what switches
+# the plugin's hooks on: in a repo without it every hook does nothing.
+#
+# Shell commands below are strings run with the repository root as cwd.
+
+[harness]
+main_branch = "main"            # the branch the worktree gate protects
+
+[hooks]
+worktree_gate  = true           # deny Edit/Write in the main checkout while it is on main_branch
+grill_gate     = true           # block ExitPlanMode once per session until the grilling skill ran
+format_on_edit = true           # run format_cmds on each edited file matching format_globs
+release_guard  = true           # force a permission prompt for pushes to protected branches, merges, releases, deploys
+format_globs = ["*.py", "*.pyi"]
+format_cmds  = [
+  "ruff format --quiet {file}",
+  "ruff check --fix --quiet {file}",
+]
+
+[release_guard]
+protected_branches = ["main", "master"]
+# Command prefixes (after env/`command` stripping) that always ask. Add the project's deploy commands.
+deploy_patterns = [
+  "uv run scripts/deploy.py",
+  "{{DEPLOY_COMMAND}}",
+]
+
+[supply_chain]
+min_age_days = 7                # a new package version must be this old before it enters uv.lock
+block_sdist_only = true         # a new sdist-only version (runs a build backend on install) is blocked at any age
+# Reviewed, permanent exceptions: exact "name==version". Only a human adds entries here.
+allow = []
+
+[docs]
+folders = ["architecture", "plans", "issues", "runbooks"]
+
+[todos]
+# Every TODO/FIXME/HACK/XXX under these paths must read TODO(ISSUE-NNNN) and the issue must exist.
+paths = ["src", "scripts", "tests"]
+
+[large_files]
+max_kb = 500
+exempt = ["uv.lock"]
+
+[ci]
+max_age_hours = 156             # a recorded green pass older than this (6.5 days) proves nothing
+full_every_days = 7             # force a full pass when none was recorded in this window
+log_dir = "logs/ci"
+
+# One table per group. `paths` are git-style globs; a group is re-run when a file
+# matching them changed since its last recorded green pass. `always = true` re-runs
+# the group on any change at all.
+[ci.groups.repo]
+always = true
+paths = ["**"]
+cmds = [
+  "python3 scripts/check_docs.py",
+  "python3 scripts/check_todos.py",
+  "python3 scripts/check_large_files.py",
+]
+
+[ci.groups.lint]
+paths = ["**/*.py", "pyproject.toml", "ruff.toml"]
+cmds = [
+  "uv run ruff check .",
+  "uv run ruff format --check .",
+]
+
+[ci.groups.types]
+paths = ["**/*.py", "pyproject.toml"]
+cmds = ["uv run mypy ."]
+
+[ci.groups.tests]
+paths = ["src/**", "tests/**", "pyproject.toml", "uv.lock"]
+cmds = ["uv run pytest -q"]

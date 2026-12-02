@@ -1,0 +1,25 @@
+# OPTIONAL. The contract is the local gate, `python3 scripts/ci_local.py`, run
+# before reporting work done; this workflow only repeats it on GitHub for pull
+# requests and pushes to main. Delete this file if you do not want Actions
+# (`/harness:init` asks). It runs the full pass, since a fresh runner has no
+# ledger of earlier green passes to skip groups against.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: python3 scripts/ci_local.py --full

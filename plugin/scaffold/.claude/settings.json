@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(python3 scripts/ci_local.py:*)",
+      "Bash(python3 scripts/new_doc.py:*)",
+      "Bash(python3 scripts/check_docs.py:*)",
+      "Bash(python3 scripts/check_todos.py:*)",
+      "Bash(python3 scripts/check_large_files.py:*)",
+      "Bash(python3 scripts/check_release_age.py:*)",
+      "Bash(python3 scripts/deps_add.py:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git status:*)",
+      "Bash(git show:*)",
+      "Bash(git branch)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch --list:*)",
+      "Bash(git branch -a)",
+      "Bash(git branch -vv)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)"
+    ],
+    "ask": [
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh release create:*)",
+      "Bash({{DEPLOY_COMMAND}}:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "claude-harness": {
+      "source": {
+        "source": "github",
+        "repo": "{{HARNESS_GITHUB_REPO}}"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "harness@claude-harness": true
+  }
+}
