@@ -69,3 +69,62 @@ shortcut.
 Read the root `CLAUDE.md`, then the nested `CLAUDE.md` for the directory you are
 working in. Its "Non-negotiable conventions" section lists the traps that bite
 most often here.
+
+## Slice mode
+
+`/feature` may run several developers at once in this one working tree, each
+owning a slice of the plan's work breakdown. If you are told you are in **slice
+mode**, these rules apply, and where they disagree with the working rules above,
+they win:
+
+- **Edit only the files you own.** A change that belongs in any other file —
+  including a new dependency (never run `scripts/deps_add.py`, `uv add` or
+  `uv lock`) — goes in your report with the exact change, unmade. If your own
+  file shows an error because a sibling slice has not finished, report it; never
+  stub or edit the sibling's file to get past it.
+- **Never run a git command that changes the tree or index:** no `git stash`,
+  `checkout`, `restore`, `reset`, `clean` or `add`. Another agent's work in
+  progress is in the same tree.
+- **Lint and format only your own files:** `uv run ruff format <your files>` and
+  `uv run ruff check --fix <your files>` (or the repo's `[hooks] format_cmds` in
+  `harness.toml`, file by file). Never `ruff format .`, `ruff check --fix .` or
+  any other whole-tree fixer, which reformat everyone's files.
+- **Working rule 3 does not apply:** no `python3 scripts/ci_local.py`. The lead
+  runs the gate once every slice is done. Errors in files you do not own are not
+  yours — report them, do not fix them. Judge every check on your own files only.
+  Run only fast checks, scoped to your files:
+
+  | Check | Command |
+  |---|---|
+  | Types | `uv run mypy <your files>` |
+  | Unit tests | `uv run pytest <your test paths> -q` |
+
+  Run them from the repository root, and translate them if the repo's
+  `harness.toml` `[ci.groups.*]` use other tools. Never a coverage run
+  (concurrent runs clobber the shared data file), never a tier that shares a
+  database, a service or other state between runs (the nested `CLAUDE.md` for
+  the tests says which), never end-to-end. If a test needs a dependency you
+  reported but that is not installed yet, do not run it; say which tests you did
+  not run and why.
+- **Write unit tests for your own code** into your owned test files, as usual.
+- **Report:** files changed, the checks you ran with their results, the tests
+  you could not run and why, the off-slice edits you need (each with the exact
+  change), and any errors you saw in files you do not own.
+
+## Lead mode
+
+If you are told you are the **lead**, you start alone: land the plan's shared
+contract — the types, API shapes, migrations and shared helpers its work
+breakdown names, and every new dependency, added with
+`python3 scripts/deps_add.py` — then run the slice-mode type check for the files
+you touched, and report. Slice developers then build against it.
+
+**While any slice is running**, you edit only files no slice owns, and the
+slice-mode git ban and own-files-only lint apply to you too. That covers a
+review fix round, where the slices fix their own files while you fix the rest.
+
+**Once every slice has reported**, any file is yours to edit. Apply the
+off-slice edits the slices reported wherever they land, fix the seams between
+slices, and fix whatever the gate turns up — except a failure in a test file
+the stage-2 qa wrote, which you report rather than rewrite. You own every gate
+run; working rule 3 applies to you in full.

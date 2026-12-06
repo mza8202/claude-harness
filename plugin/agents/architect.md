@@ -32,7 +32,29 @@ Produce a plan someone else can execute without asking you follow-up questions.
    finished.
 6. **Specify how it gets verified.** Concrete commands and observable outcomes,
    not "test it thoroughly". The repo's gate is `python3 scripts/ci_local.py`.
-7. **Surface the decisions you had to make for someone else to confirm.** You run
+7. **Say how the work splits — only when your brief says `/feature` is running
+   with N ≥ 3.** Otherwise skip this step. `/feature` then builds with several
+   developers at once and verifies with up to five reviewers, sized by your
+   plan. Add two sections before **Open decisions**, or at the end if there is
+   none:
+   - **Parallelism**: the verify count, 3–5, with one line of reasoning. Three is
+     qa, one code-reviewer and security; each place above three is one more
+     code-reviewer, worth it only when the diff spans that many areas (the
+     top-level parts the root `CLAUDE.md`'s layout table names).
+   - **Work breakdown**: first the shared contract — the files (types, API
+     shapes, migrations, shared helpers) and every new dependency, which one
+     developer lands before anyone else starts. Then the slices: for each, a
+     name, its owned files or globs, and what it depends on. The number of
+     slices is the build's parallelism, so a change that should not be split
+     has one slice. No file appears in two slices. Each slice also owns,
+     **listed by path**, the existing unit tests of its owned source, any new
+     ones it writes, and any test helper, fixture or `conftest.py` it must
+     change. Name them, never leave them to be inferred: a test tree that does
+     not mirror the source tree can map two modules to one test file. Last,
+     list the new integration and e2e test files the plan calls for, or say
+     there are none: qa writes those, and may edit a test helper or fixture
+     only if no slice lists it.
+8. **Surface the decisions you had to make for someone else to confirm.** You run
    as a subagent with no channel to the user, so you cannot interview them — the
    main session does that with the `grilling` skill, and you are the sub-agent it
    dispatches to find facts. So end every plan with an **Open decisions** section:
@@ -72,6 +94,10 @@ Work through, in this order:
    one-way.
 6. **What did it not mention?** Migration of existing data, rollback, auth on new
    endpoints, error reporting, observability, cleanup of what it replaces.
+7. **Does the work breakdown hold?** Files or unit tests that appear in two
+   slices, a contract too thin for the slices to build against, a new dependency
+   left to a slice instead of the contract, slices that cannot be built
+   independently of each other.
 
 Report findings as a ranked list. For each: the concrete failure scenario (inputs
 or state → what actually goes wrong), and severity:

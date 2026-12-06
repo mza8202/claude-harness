@@ -78,7 +78,12 @@ From the `harness` plugin. Delegate to them rather than doing their work inline.
 
 `/harness:feature <description>` runs all five as a pipeline: plan → grill →
 adversarial review → build → parallel QA/review/security with a bounded fix loop
-→ documentation update. It does not commit.
+→ documentation update. It does not commit. Plan, build and verify fan out to
+several agents at once: Sonnet scouts and up to three parallel plan reviewers; an
+Opus lead developer plus one Sonnet developer per slice when the plan's work
+breakdown splits; one code-reviewer per area when the diff spans several.
+`/harness:feature --agents N` (1–5, default 5) caps every stage except verify,
+which never runs fewer than three; `--agents 1` is the serial pipeline.
 
 ## Reference documentation
 

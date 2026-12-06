@@ -144,7 +144,7 @@ vocabulary, and "if it's clean say so in a sentence and stop":
   and honest that Bash makes that a convention, not a sandbox.
 
 Use the strongest model where judgement matters, a cheaper one for volume work
-(QA). The last section of each agent says "read `CLAUDE.md` and the nested one" —
+(QA, and in `/harness:feature`'s fan-out the scouts and slice developers). The last section of each agent says "read `CLAUDE.md` and the nested one" —
 that is what keeps the agents generic and the repo specific.
 
 ## Step 7 — Workflows that chain them
@@ -162,6 +162,33 @@ that is what keeps the agents generic and the repo specific.
 4. a fresh architect brings the docs in line with what was actually built.
 
 It never commits. The human reviews the tree.
+
+**Fan-out.** `/harness:feature --agents N` (1–5, default 5) caps how many agents
+each stage runs at once; Verify never runs fewer than three, and `--agents 1` is
+the serial pipeline above, exactly. With room to spread:
+
+- **Plan:** Sonnet `Explore` scouts, one per area the request touches (up to 3),
+  feed the architect; factual questions that come up in the grilling go to
+  scouts too. Up to three adversarial reviewers attack the plan in parallel,
+  each through a lens — design, security, ops and cost — and the worst verdict
+  wins.
+- **Build:** at N ≥ 3, and only when the plan's **Work breakdown** has two or
+  more slices, an Opus *lead* developer lands the shared contract (types, API
+  shapes, migrations, every new dependency) alone, then Sonnet *slice*
+  developers build in the same working tree at once. Each owns its listed files
+  and their unit tests, edits nothing else, runs no tree-changing git, lints
+  only its own files, and never runs the gate; anything it needs elsewhere goes
+  in its report as an off-slice edit. A stage-2 qa may write the new integration
+  and e2e tests meanwhile. The lead then applies the off-slice edits, fixes the
+  seams and runs the gate once.
+- **Verify:** qa, security and one code-reviewer per area the diff spans, up to
+  the plan's **Parallelism** count. Fix rounds go to each finding's owner —
+  slice, qa or lead — and the lead re-runs the gate before the re-check.
+
+Why one tree and not a worktree per slice: the contract must be visible to every
+slice the moment the lead lands it, and merging slice branches back would be a
+fourth stage nobody wants. File ownership, not isolation, keeps the slices apart;
+the architect's adversarial review checks the breakdown for overlaps.
 
 Smaller workflows are just commands or skills: `resolve-pr-comments` is a recipe
 (paginate! `--slurp`), `grill-me` is a one-line alias that calls `grilling`.
