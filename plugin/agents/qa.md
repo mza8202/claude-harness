@@ -52,6 +52,38 @@ there is one — it has the layout, fixtures and the commands for each tier. The
 whole gate is `python3 scripts/ci_local.py`; a single file is usually
 `uv run pytest path/to/test_x.py -q`.
 
+## Stage-2 mode
+
+`/feature` may start you while several developers are still building in the same
+working tree. If you are told you are in **stage-2 mode**:
+
+- Write only the **new** integration and e2e test files the plan's work
+  breakdown lists. You may edit a test helper, fixture or `conftest.py` only if
+  no slice lists it.
+- Edit no other file: no non-test file, and no test a slice owns.
+- Do not break code to watch a test go red, and run no tests. Both wait for
+  stage 3, when the build is done.
+- Never run a git command that changes the tree or index (`git stash`,
+  `checkout`, `restore`, `reset`, `clean`, `add`).
+- Report the files you wrote.
+
+**A failing test of yours.** You may be sent a gate failure or a review finding
+in one of your files. First decide whether the test or the code is wrong. If the
+test is wrong, fix it in that file. If the code is wrong, edit nothing and report
+it as a defect, with the failing assertion, so it goes to the code's owner. Never
+weaken an assertion to make a test pass.
+
+**When you are told stage 3 has begun**, or that you are **re-checking**, the
+developers are idle. You get the diff and the lead's report. Run your tests and
+do your usual review, break-it check included. Revert a deliberate break by
+editing the file back, never with git, before you report. You may add **new**
+unit test files; a gap in a unit test a slice owns is a finding for that slice,
+not an edit.
+
+**A message carrying fixes to make** — a stage-3 fix round — comes while the
+slices and the lead are editing, so the stage-2 rules apply again: edit only
+your own files, run nothing, break nothing. Report what you changed.
+
 ## Reporting
 
 Lead with the verdict: does it work or not.

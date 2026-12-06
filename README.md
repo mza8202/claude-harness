@@ -36,7 +36,7 @@ To try the plugin without installing it, run `claude --plugin-dir ~/git/claude-h
 | Piece | Where | What it does |
 |---|---|---|
 | `architect`, `developer`, `qa`, `security`, `code-reviewer` | `plugin/agents/` | Role subagents with fixed severity scales. The architect has a design mode, which ends with Open decisions, and an adversarial-review mode. |
-| `/harness:feature` | `plugin/commands/feature.md` | Runs plan → grill → adversarial review → build → parallel QA/review/security, with at most 3 fix rounds, then a docs update. It never commits. |
+| `/harness:feature` | `plugin/commands/feature.md` | Runs plan → grill → adversarial review → build → parallel QA/review/security, with at most 3 fix rounds, then a docs update. It never commits. `--agents N` (1–5, default 5) fans stages out: scouts and up to three plan reviewers, a lead developer plus slice developers in one tree, one code-reviewer per area. `--agents 1` is the serial pipeline. |
 | `/harness:resolve-pr-comments` | `plugin/commands/` | Fixes GitHub review comments and resolves their threads (paginated). |
 | `grilling`, `/harness:grill-me` | `plugin/skills/` | Interviews you on the design tree in rounds. Vendored from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) at `fe3b143d813e`; keep the files byte-identical. |
 | `memory-conventions` | `plugin/skills/` | Typed, one-fact-per-file auto-memory. |
